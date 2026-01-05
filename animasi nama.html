@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Name Animator - Showcase</title>
+    <style>
+        /* Reset dan Dasar */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            overflow: hidden;
+            background-color: #111;
+            color: #fff;
+        }
+
+        /* Wadah Canvas 3D */
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+        }
+
+        /* UI Panel Kontrol */
+        #ui-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            width: 300px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            z-index: 10;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            transition: transform 0.3s ease;
+        }
+
+        #ui-panel:hover {
+            transform: translateY(2px);
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        h1 {
+            font-size: 1.2rem;
+            margin-bottom: 15px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            color: #fff;
+            border-bottom: 1px solid rgba(255,255,255,0.3);
+            padding-bottom: 10px;
+        }
+
+        /* Elemen Form */
+        .control-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+            color: #ddd;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            border-radius: 8px;
+            border: none;
+            background: rgba(0, 0, 0, 0.3);
+            color: #fff;
+            font-size: 1rem;
+            outline: none;
+            transition: background 0.2s;
+        }
+
+        input[type="text"]:focus {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255,255,255,0.5);
+        }
+
+        input[type="color"] {
+            width: 100%;
+            height: 40px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            background: none;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #6e8efb, #a777e3);
+            color: white;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.1s, opacity 0.2s;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        /* Loading Screen */
+        #loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #050505;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            transition: opacity 0.5s ease;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+            margin-bottom: 20px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            font-size: 0.9rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        /* Notifikasi kecil (Toast) */
+        #toast {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: #4caf50;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            z-index: 20;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.3s, transform 0.3s;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+
+        #toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        /* Mobile adjustment */
+        @media (max-width: 600px) {
+            #ui-panel {
+                width: calc(100% - 40px);
+                bottom: 20px;
+                top: auto;
+            }
+        }
+    </style>
+    
+    <!-- Import Maps untuk Three.js (Modul ES Modern) -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+
+    <!-- Loading Screen -->
+    <div id="loading">
+        <div class="spinner"></div>
+        <div class="loading-text">Memuat Aset 3D...</div>
+    </div>
+
+    <!-- Notifikasi Toast -->
+    <div id="toast">Teks berhasil diperbarui!</div>
+
+    <!-- UI Panel -->
+    <aside id="ui-panel">
+        <header>
+            <h1>Animasi Nama 3D</h1>
+        </header>
+        
+        <div class="control-group">
+            <label for="text-input">Masukkan Nama</label>
+            <input type="text" id="text-input" value="FUTURE" placeholder="Ketik nama..." maxlength="15">
+        </div>
+
+        <div class="control-group">
+            <label for="color-picker">Warna Teks</label>
+            <input type="color" id="color-picker" value="#00ffff">
+        </div>
+
+        <div class="control-group">
+            <label for="bg-picker">Warna Latar</label>
+            <input type="color" id="bg-picker" value="#111111">
+        </div>
+
+        <div class="control-group">
+            <label for="speed-range">Kecepatan Animasi</label>
+            <input type="range" id="speed-range" min="0" max="100" value="30">
+        </div>
+
+        <button id="update-btn">Perbarui Teks</button>
+    </aside>
+
+    <!-- Wadah 3D -->
+    <main id="canvas-container"></main>
+
+    <!-- Script Utama -->
+    <script type="module">
+        import * as THREE from 'three';
+        import { FontLoader } from 'three/addons/loaders/FontLoader.js';
+        import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+
+        // --- Variabel Global ---
+        let scene, camera, renderer, composer;
+        let textMesh, textGeo, materials;
+        let particlesMesh;
+        let loadedFont = null;
+        
+        // Parameter Animasi
+        const params = {
+            text: "FUTURE",
+            color: 0x00ffff,
+            bgColor: 0x111111,
+            speed: 0.01,
+            rotationSpeed: 0.002,
+            floatSpeed: 0.02,
+            floatHeight: 0.2
+        };
+
+        // --- Inisialisasi ---
+        function init() {
+            // 1. Setup Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(params.bgColor);
+            scene.fog = new THREE.FogExp2(params.bgColor, 0.02);
+
+            // 2. Setup Kamera
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 1000);
+            camera.position.set(0, 5, 40);
+
+            // 3. Setup Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.toneMapping = THREE.ReinhardToneMapping;
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            // 4. Pencahayaan (Lighting)
+            const dirLight = new THREE.DirectionalLight(0xffffff, 2);
+            dirLight.position.set(0, 10, 20);
+            scene.add(dirLight);
+
+            const pointLight = new THREE.PointLight(0xffffff, 2);
+            pointLight.position.set(-10, -10, 10);
+            scene.add(pointLight);
+            
+            const ambientLight = new THREE.AmbientLight(0x404040, 2);
+            scene.add(ambientLight);
+
+            // 5. Post-Processing (Bloom Effect agar terlihat bercahaya)
+            const renderScene = new RenderPass(scene, camera);
+            const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.5, 0.4, 0.85);
+            bloomPass.threshold = 0;
+            bloomPass.strength = 0.4;
+            bloomPass.radius = 0.5;
+
+            composer = new EffectComposer(renderer);
+            composer.addPass(renderScene);
+            composer.addPass(bloomPass);
+
+            // 6. Membuat Partikel Latar Belakang
+            createParticles();
+
+            // 7. Memuat Font dan Membuat Teks Awal
+            const loader = new FontLoader();
+            loader.load('https://unpkg.com/three@0.160.0/examples/fonts/helvetiker_bold.typeface.json', function (font) {
+                loadedFont = font;
+                refreshText();
+                
+                // Hapus loading screen setelah font siap
+                const loadingEl = document.getElementById('loading');
+                loadingEl.style.opacity = '0';
+                setTimeout(() => loadingEl.remove(), 500);
+            });
+
+            // 8. Event Listeners
+            window.addEventListener('resize', onWindowResize);
+            setupUI();
+            
+            // Mulai Loop Animasi
+            animate();
+        }
+
+        // --- Fungsi Pembuatan Partikel ---
+        function createParticles() {
+            const particlesGeometry = new THREE.BufferGeometry();
+            const particlesCount = 700;
+            const posArray = new Float32Array(particlesCount * 3);
+
+            for(let i = 0; i < particlesCount * 3; i++) {
+                posArray[i] = (Math.random() - 0.5) * 100; 
+            }
+
+            particlesGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+
+            const material = new THREE.PointsMaterial({
+                size: 0.15,
+                color: 0xffffff,
+                transparent: true,
+                opacity: 0.8,
+            });
+
+            particlesMesh = new THREE.Points(particlesGeometry, material);
+            scene.add(particlesMesh);
+        }
+
+        // --- Fungsi Refresh Teks ---
+        function refreshText() {
+            if (!loadedFont) return;
+
+            // Hapus mesh lama jika ada
+            if (textMesh) {
+                scene.remove(textMesh);
+                textGeo.dispose();
+            }
+
+            // Buat Geometri Teks
+            textGeo = new TextGeometry(params.text, {
+                font: loadedFont,
+                size: 5,
+                height: 1.5,
+                curveSegments: 12,
+                bevelEnabled: true,
+                bevelThickness: 0.1,
+                bevelSize: 0.1,
+                bevelOffset: 0,
+                bevelSegments: 5
+            });
+
+            // Pusatkan geometri agar rotasi pas di tengah
+            textGeo.center();
+
+            // Material (Tampilan)
+            materials = [
+                new THREE.MeshPhysicalMaterial({ 
+                    color: params.color, 
+                    metalness: 0.6, 
+                    roughness: 0.2,
+                    clearcoat: 1.0,
+                    clearcoatRoughness: 0.1
+                }),
+                new THREE.MeshPhysicalMaterial({ 
+                    color: params.color, 
+                    metalness: 0.8, 
+                    roughness: 0.1 
+                })
+            ];
+
+            textMesh = new THREE.Mesh(textGeo, materials);
+            
+            // Posisi awal
+            textMesh.position.y = 0;
+            scene.add(textMesh);
+        }
+
+        // --- Loop Animasi ---
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const time = Date.now() * 0.001;
+
+            if (textMesh) {
+                // Rotasi konstan
+                textMesh.rotation.y += params.rotationSpeed * (params.speed * 100);
+                
+                // Efek Mengambang (Sine Wave)
+                textMesh.position.y = Math.sin(time * 2) * params.floatHeight;
+            }
+
+            // Rotasi partikel latar belakang perlahan
+            if (particlesMesh) {
+                particlesMesh.rotation.y = time * 0.05;
+                particlesMesh.rotation.x = time * 0.02;
+            }
+
+            // Render dengan composer (untuk efek bloom)
+            composer.render();
+        }
+
+        // --- Handle Window Resize ---
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            composer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // --- Setup UI Interaction ---
+        function setupUI() {
+            const textInput = document.getElementById('text-input');
+            const colorPicker = document.getElementById('color-picker');
+            const bgPicker = document.getElementById('bg-picker');
+            const speedRange = document.getElementById('speed-range');
+            const updateBtn = document.getElementById('update-btn');
+
+            // Fungsi menampilkan notifikasi toast
+            function showToast(msg) {
+                const toast = document.getElementById('toast');
+                toast.textContent = msg;
+                toast.classList.add('show');
+                setTimeout(() => toast.classList.remove('show'), 3000);
+            }
+
+            // Update Teks
+            updateBtn.addEventListener('click', () => {
+                const val = textInput.value.trim();
+                if (val) {
+                    params.text = val;
+                    refreshText();
+                    showToast(`Nama diubah menjadi: ${val}`);
+                }
+            });
+
+            // Update Warna Teks (Real-time)
+            colorPicker.addEventListener('input', (e) => {
+                params.color = new THREE.Color(e.target.value);
+                if (textMesh) {
+                    textMesh.material.forEach(mat => mat.color.set(params.color));
+                }
+            });
+
+            // Update Warna Background
+            bgPicker.addEventListener('input', (e) => {
+                const hex = e.target.value;
+                params.bgColor = new THREE.Color(hex);
+                scene.background.set(params.bgColor);
+                scene.fog.color.set(params.bgColor);
+            });
+
+            // Update Kecepatan
+            speedRange.addEventListener('input', (e) => {
+                params.speed = parseInt(e.target.value) / 1000;
+            });
+            
+            // Support Enter key di input text
+            textInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    updateBtn.click();
+                }
+            });
+        }
+
+        // Jalankan aplikasi
+        init();
+    </script>
+</body>
+</html>
